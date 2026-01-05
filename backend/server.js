@@ -3,119 +3,142 @@ const app = express();
 const http = require("http");
 const { Server } = require("socket.io");
 const cors = require("cors");
+const path = require("path");
 
 app.use(cors());
 app.use(express.json());
+
+// -------------------- SERVE FRONTEND --------------------
+app.use(express.static(path.join(__dirname, "dist")));
+
+app.get("*", (req, res) => {
+  res.sendFile(path.join(__dirname, "dist", "index.html"));
+});
 
 const server = http.createServer(app);
 
 // -------------------- SOCKET.IO CONFIG --------------------
 const io = new Server(server, {
   cors: {
-    origin: "*", // allow all for local testing
+    origin: "*",
     methods: ["GET", "POST"],
   },
 });
 
 // -------------------- SERVER START --------------------
-const PORT = 3001;
+const PORT = process.env.PORT || 3001;
 server.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });
 
-// -------------------- POLLING DATA --------------------
-let currentQuestion = {};
+// -------------------- POLLING STATE --------------------
+let currentQuestion = null;
 const connectedStudents = new Map();
 
 // -------------------- SOCKET EVENTS --------------------
 io.on("connection", (socket) => {
-  console.log("Socket.io connected:", socket.id);
+  console.log("Socket connected:", socket.id);
+  
+  // Send current question to newly connected clients
+  if (currentQuestion) {
+    socket.emit("new-question", currentQuestion);
+  }
 
-  // Teacher asks a question
+  // -------------------- TEACHER ASK QUESTION --------------------
   socket.on("teacher-ask-question", (questionData) => {
     const question = {
       question: questionData.question,
       options: questionData.options,
       optionsFrequency: {},
-      answered: false,
       results: {},
+      answered: false,
       timer: questionData.timer,
     };
 
     question.options.forEach((option) => {
       question.optionsFrequency[option] = 0;
+      question.results[option] = 0;
     });
 
     currentQuestion = question;
-    io.emit("new-question", question);
 
-    // Timer handling
+    // Reset students vote state
+    connectedStudents.forEach((student) => {
+      student.voted = false;
+    });
+
+    io.emit("student-vote-validation", [...connectedStudents.values()]);
+    io.emit("new-question", currentQuestion);
+
+    // -------------------- TIMER --------------------
     setTimeout(() => {
       if (!currentQuestion.answered) {
-        const totalResponses = Object.values(
+        const totalVotes = Object.values(
           currentQuestion.optionsFrequency
-        ).reduce((acc, ans) => acc + ans, 0);
+        ).reduce((a, b) => a + b, 0);
 
-        Object.keys(currentQuestion.optionsFrequency).forEach((option) => {
-          const percentage =
-            totalResponses === 0
+        Object.keys(currentQuestion.optionsFrequency).forEach((opt) => {
+          currentQuestion.results[opt] =
+            totalVotes === 0
               ? 0
-              : (currentQuestion.optionsFrequency[option] / totalResponses) *
-                100;
-
-          currentQuestion.results[option] = percentage;
+              : (currentQuestion.optionsFrequency[opt] / totalVotes) * 100;
         });
 
         currentQuestion.answered = true;
-        io.emit("polling-results", currentQuestion.results);
+        io.emit("new-question", currentQuestion);
       }
     }, questionData.timer * 1000);
   });
 
-  // Student submits vote
+  // -------------------- STUDENT VOTE --------------------
   socket.on("handle-polling", ({ option }) => {
-    if (currentQuestion.options?.includes(option)) {
+    if (
+      currentQuestion &&
+      !currentQuestion.answered &&
+      currentQuestion.options.includes(option)
+    ) {
       currentQuestion.optionsFrequency[option] += 1;
 
-      const totalResponses = Object.values(
-        currentQuestion.optionsFrequency
-      ).reduce((acc, ans) => acc + ans, 0);
+      const totalVotes = Object.values(currentQuestion.optionsFrequency).reduce(
+        (a, b) => a + b,
+        0
+      );
 
       Object.keys(currentQuestion.optionsFrequency).forEach((opt) => {
         currentQuestion.results[opt] =
-          (currentQuestion.optionsFrequency[opt] / totalResponses) * 100;
+          (currentQuestion.optionsFrequency[opt] / totalVotes) * 100;
       });
 
       const student = connectedStudents.get(socket.id);
       if (student) {
         student.voted = true;
         connectedStudents.set(socket.id, student);
-        io.emit("student-vote-validation", [...connectedStudents.values()]);
       }
 
-      io.emit("polling-results", currentQuestion.results);
+      io.emit("student-vote-validation", [...connectedStudents.values()]);
+      io.emit("new-question", currentQuestion);
     }
   });
 
-  // Student sets name
+  // -------------------- STUDENT SET NAME --------------------
   socket.on("student-set-name", ({ name }) => {
-    const student = {
+    connectedStudents.set(socket.id, {
       name,
       socketId: socket.id,
       voted: false,
-    };
+    });
 
-    connectedStudents.set(socket.id, student);
-    console.log(`Student connected: ${name}`);
+    io.emit("student-vote-validation", [...connectedStudents.values()]);
 
-    io.emit("student-connected", [...connectedStudents.values()]);
+    // Send current question immediately (extra safety)
+    if (currentQuestion) {
+      socket.emit("new-question", currentQuestion);
+    }
   });
 
-  // Disconnect
+  // -------------------- DISCONNECT --------------------
   socket.on("disconnect", () => {
-    console.log("User disconnected:", socket.id);
-
     connectedStudents.delete(socket.id);
-    io.emit("student-disconnected", [...connectedStudents.values()]);
+    io.emit("student-vote-validation", [...connectedStudents.values()]);
   });
 });

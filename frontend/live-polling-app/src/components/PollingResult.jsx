@@ -19,7 +19,7 @@ const PollingResult = () => {
     };
   }, []);
 
-  if (!currentQuestion) return null;
+  if (!currentQuestion?.results) return null;
 
   return (
     <div className="border border-[#6edff6] bg-[#134652] mb-12">
@@ -29,20 +29,20 @@ const PollingResult = () => {
       </h2>
 
       <div className="border-t border-[#6edff6] w-full">
-        {Object.entries(currentQuestion.optionsFrequency).map(([option]) => {
-          const percentage = parseInt(currentQuestion.results?.[option]) || 0;
+        {Object.entries(currentQuestion.results).map(([option, percentage]) => {
+          const value = Number(percentage) || 0;
 
           return (
             <div key={option} className="m-4">
               <ProgressBar
-                now={percentage}
+                now={value}
                 label={
                   <span className="text-xl text-black font-semibold">
-                    {option} {percentage}%
+                    {option} {value}%
                   </span>
                 }
-                variant={getVariant(percentage)}
-                animated={getVariant(percentage) !== "success"}
+                variant={getVariant(value)}
+                animated={getVariant(value) !== "success"}
               />
             </div>
           );

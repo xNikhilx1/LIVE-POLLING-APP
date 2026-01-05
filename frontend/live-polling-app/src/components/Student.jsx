@@ -81,9 +81,7 @@ const Student = () => {
     <div className="flex justify-center w-full p-40">
       {showQuestion && name ? (
         <div className="w-full border border-[#6edff6] bg-[#134652]">
-          <h1 className="text-center text-3xl font-bold">
-            Welcome, {name}
-          </h1>
+          <h1 className="text-center text-3xl font-bold">Welcome, {name}</h1>
 
           {currentQuestion ? (
             !currentQuestion.answered || !votingValidation ? (
@@ -129,29 +127,29 @@ const Student = () => {
                 </h2>
 
                 <ul className="border-t border-[#6edff6] w-full">
-                  {Object.entries(
-                    currentQuestion.optionsFrequency
-                  ).map(([option]) => (
-                    <div key={option} className="m-4">
-                      <ProgressBar
-                        now={parseInt(currentQuestion.results[option]) || 0}
-                        label={
-                          <span className="text-xl text-black font-semibold">
-                            {option}{" "}
-                            {parseInt(currentQuestion.results[option]) || 0}%
-                          </span>
-                        }
-                        variant={getVariant(
-                          parseInt(currentQuestion.results[option])
-                        )}
-                        animated={
-                          getVariant(
+                  {Object.entries(currentQuestion.optionsFrequency).map(
+                    ([option]) => (
+                      <div key={option} className="m-4">
+                        <ProgressBar
+                          now={parseInt(currentQuestion.results[option]) || 0}
+                          label={
+                            <span className="text-xl text-black font-semibold">
+                              {option}{" "}
+                              {parseInt(currentQuestion.results[option]) || 0}%
+                            </span>
+                          }
+                          variant={getVariant(
                             parseInt(currentQuestion.results[option])
-                          ) !== "success"
-                        }
-                      />
-                    </div>
-                  ))}
+                          )}
+                          animated={
+                            getVariant(
+                              parseInt(currentQuestion.results[option])
+                            ) !== "success"
+                          }
+                        />
+                      </div>
+                    )
+                  )}
                 </ul>
               </div>
             )
@@ -163,9 +161,7 @@ const Student = () => {
         </div>
       ) : (
         <div className="flex w-full justify-center flex-col items-center gap-y-4">
-          <h2 className="text-2xl font-bold">
-            Enter your name to participate
-          </h2>
+          <h2 className="text-2xl font-bold">Enter your name to participate</h2>
 
           <input
             type="text"

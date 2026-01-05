@@ -10,16 +10,17 @@ const Teacher = () => {
   const [timer, setTimer] = useState(60);
 
   const askQuestion = () => {
-    const questionData = {
-      question,
-      options: options.filter((option) => option.trim() !== ""),
-      timer,
-    };
+    const cleanedOptions = options.filter((option) => option.trim() !== "");
 
-    if (question && questionData.options.length) {
-      socket.emit("teacher-ask-question", questionData);
-      setQuestionPublished(true);
-    }
+    if (!question.trim() || cleanedOptions.length < 2) return;
+
+    socket.emit("teacher-ask-question", {
+      question,
+      options: cleanedOptions,
+      timer,
+    });
+
+    setQuestionPublished(true);
   };
 
   const addOption = () => {
@@ -50,7 +51,7 @@ const Teacher = () => {
             className="bg-green-600 rounded-lg h-10 w-1/4 font-semibold"
             onClick={askAnotherQuestion}
           >
-            Ask Another Question ?
+            Ask Another Question
           </Button>
         </>
       ) : (
@@ -77,7 +78,7 @@ const Teacher = () => {
             />
           ))}
 
-          <div className="flex justify-between">
+          <div className="flex justify-between items-center">
             <Button
               className="bg-green-600 rounded-lg h-10 w-1/4 font-semibold"
               onClick={addOption}
@@ -86,10 +87,13 @@ const Teacher = () => {
             </Button>
 
             <input
-              className="text-black"
+              className="text-black w-20"
               type="number"
+              min={5}
               value={timer}
-              onChange={(e) => setTimer(Number(e.target.value))}
+              onChange={(e) =>
+                setTimer(Math.max(5, Number(e.target.value) || 5))
+              }
             />
 
             <Button

@@ -1,5 +1,10 @@
 import { io } from "socket.io-client";
 
-const socket = io("http://localhost:3001");
+const socket = io(
+  import.meta.env.PROD ? window.location.origin : "http://localhost:3001",
+  {
+    transports: ["websocket"],
+  }
+);
 
 export default socket;
